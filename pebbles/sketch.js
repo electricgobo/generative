@@ -156,7 +156,7 @@ function mousePressed() {
 }
 
 function keyPressed() {
-	if (key === "s") saveCanvas("circles-" + seed, "png");
+	if (key === "s") saveCanvas("pebbles-" + seed, "png");
 }
 
 function windowResized() {
