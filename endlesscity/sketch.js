@@ -10,6 +10,8 @@ const demoAfter = 20;     // seconds without any input before the demo starts, 0
 const demoCity = 45;      // seconds the demo spends in each city
 const dragFollow = 9;     // how closely the city follows a drag, lower = softer
 const glideStop = 2.2;    // how soon it stops after letting go, lower = longer glide
+const pinchZoom = 2;      // zoom per pinch on a touchscreen, 1 = sticks to the fingers
+const pinchGlide = 2.5;   // how soon a flicked pinch stops zooming, lower = further
 const outward = 40;       // how many plans lie around the first one when zooming out
 // how often each kind of plan appears
 const kinds = {
@@ -34,6 +36,7 @@ let camera;               // { path, x, y, k }: blocks we are inside, position, 
 let forced = new Map();   // seeds of blocks that must be a certain kind
 const edge = 26;          // spare pixels around the window
 let changed = true, flying = false, ctx;
+let zoomRate = 11;        // how quickly the zoom still to come is used up
 let zoomLeft = 0, zoomAt = { x: 0, y: 0 }, slide = { x: 0, y: 0, rate: dragFollow };   // slide: pixels still to move
 
 // ---------- small helpers ----------
@@ -520,6 +523,7 @@ function setup() {
 	createCanvas(windowWidth, windowHeight);
 	ctx = drawingContext;
 	newCity();
+	setTimeout(() => document.body.classList.add("used"), 8000);
 	listen(document.querySelector("main"));   // not the canvas: p5 swaps that one out
 	flying = autoFly && !calmViewer.matches;
 }
@@ -527,7 +531,7 @@ function setup() {
 function draw() {
 	const dt = Math.min(deltaTime / 1000, 0.05);
 	if (Math.abs(zoomLeft) > 0.0005) {
-		const step = zoomLeft * (1 - Math.exp(-dt * 11));
+		const step = zoomLeft * (1 - Math.exp(-dt * zoomRate));
 		zoomLeft -= step;
 		zoomBy(Math.exp(step), zoomAt.x, zoomAt.y);
 	}
@@ -588,6 +592,7 @@ window.addEventListener("pointermove", e => { if (e.movementX || e.movementY) wa
 const fingers = new Map();
 
 let press = null;   // a press that may turn out to be a click
+let pinch = [];     // the latest zoom steps of two fingers
 
 function listen(area) {
 	// a click stops the flight or starts it again, a drag only stops it
@@ -600,16 +605,19 @@ function listen(area) {
 	area.addEventListener("wheel", e => {
 		e.preventDefault();
 		flying = false;   // scrolling or dragging takes over from the flight
+		zoomRate = 11;
 		const lines = e.deltaMode === 1 ? 16 : 1;
 		zoomLeft = constrain(zoomLeft - e.deltaY * lines * (e.ctrlKey ? 0.012 : 0.0025), -2.5, 2.5);
 		zoomAt = { x: e.clientX, y: e.clientY };
 	}, { passive: false });
 	area.addEventListener("pointerdown", e => {
 		area.setPointerCapture(e.pointerId);
-		press = fingers.size || e.button ? null : { x: e.clientX, y: e.clientY, wasFlying: flying };
+		document.body.classList.add("used");   // the phone hint has done its job
+		const gliding = Math.abs(zoomLeft) > 0.05 || Math.hypot(slide.x, slide.y) > 5;   // then a tap only catches it
+		press = fingers.size || e.button || gliding ? null : { x: e.clientX, y: e.clientY, wasFlying: flying };
 		flying = false;
 		fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-		slide.x = slide.y = 0; slide.rate = dragFollow; zoomLeft = 0;
+		slide.x = slide.y = 0; slide.rate = dragFollow; zoomLeft = 0; pinch = [];
 	});
 	area.addEventListener("pointermove", e => {
 		const f = fingers.get(e.pointerId);
@@ -623,18 +631,30 @@ function listen(area) {
 			const now = [...fingers.values()];
 			const gap = p => Math.max(10, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y));
 			moveBy(dx / 2, dy / 2);
-			zoomBy(gap(now) / gap(before), (now[0].x + now[1].x) / 2, (now[0].y + now[1].y) / 2);
+			const step = Math.log(gap(now) / gap(before)) * pinchZoom;
+			zoomAt = { x: (now[0].x + now[1].x) / 2, y: (now[0].y + now[1].y) / 2 };
+			zoomBy(Math.exp(step), zoomAt.x, zoomAt.y);
+			pinch = pinch.filter(p => e.timeStamp - p.time < 100);
+			pinch.push({ time: e.timeStamp, step });
 		}
 	});
 	const lift = e => {
-		if (!fingers.delete(e.pointerId) || fingers.size) return;
+		const wasPinch = fingers.size === 2;
+		if (!fingers.delete(e.pointerId)) return;
+		if (wasPinch) {   // carry on at the speed of the last tenth of a second
+			const speed = pinch.reduce((sum, p) => sum + (e.timeStamp - p.time < 100 ? p.step : 0), 0) / 0.1;
+			zoomRate = pinchGlide;
+			zoomLeft = Math.abs(speed) > 0.5 ? constrain(speed / pinchGlide, -4, 4) : 0;
+			pinch = [];
+		}
+		if (fingers.size) return;
 		// slow down more gently from here on, starting at the same speed
 		slide.x *= dragFollow / glideStop; slide.y *= dragFollow / glideStop;
 		slide.rate = glideStop;
 	};
 	area.addEventListener("pointerup", lift);
 	area.addEventListener("pointercancel", lift);
-	area.addEventListener("dblclick", e => { zoomLeft = 1.4; zoomAt = { x: e.clientX, y: e.clientY }; });
+	area.addEventListener("dblclick", e => { zoomRate = 11; zoomLeft = 1.4; zoomAt = { x: e.clientX, y: e.clientY }; });
 	document.getElementById("fresh").onclick = () => newCity();
 }
 
@@ -646,6 +666,7 @@ window.addEventListener("keydown", e => {
 	if (key === "n") newCity();
 	if (key === "f") flying = !flying;
 	if (key === "+" || key === "=" || key === "-") {
+		zoomRate = 11;
 		zoomLeft = key === "-" ? -0.7 : 0.7;
 		zoomAt = { x: width / 2, y: height / 2 };
 	}
