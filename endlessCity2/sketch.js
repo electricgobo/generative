@@ -537,7 +537,7 @@ function draw() {
 		moveBy(dx, dy);
 	}
 	runDemo();
-	pace += ((flying || demo ? 1 : 0) - pace) * (1 - Math.exp(-dt * 3));   // sets off and stops softly
+	pace += ((flying ? 1 : 0) - pace) * (1 - Math.exp(-dt * 3));   // sets off and stops softly
 	if (pace > 0.01 && !fingers.size) {
 		steer(dt * pace);
 		zoomBy(Math.exp(flySpeed * dt * pace), width / 2, height / 2);
@@ -555,7 +555,7 @@ function runDemo() {
 	const now = performance.now();
 	if (!demo) {
 		if (!demoAfter || fingers.size || calmViewer.matches || now - lastInput < demoAfter * 1000) return;
-		demo = true;
+		demo = flying = true;
 		nextCity = now + demoCity * 1000;
 		document.body.classList.add("demo");
 	}
@@ -587,16 +587,26 @@ window.addEventListener("pointermove", e => { if (e.movementX || e.movementY) wa
 
 const fingers = new Map();
 
+let press = null;   // a press that may turn out to be a click
+
 function listen(area) {
+	// a click stops the flight or starts it again, a drag only stops it
+	area.addEventListener("pointermove", e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) press = null; });
+	area.addEventListener("pointercancel", () => { press = null; });
+	area.addEventListener("pointerup", () => {
+		if (press) flying = !press.wasFlying;
+		press = null;
+	});
 	area.addEventListener("wheel", e => {
 		e.preventDefault();
-		flying = false;   // scrolling or touching the city takes over from the flight
+		flying = false;   // scrolling or dragging takes over from the flight
 		const lines = e.deltaMode === 1 ? 16 : 1;
 		zoomLeft = constrain(zoomLeft - e.deltaY * lines * (e.ctrlKey ? 0.012 : 0.0025), -2.5, 2.5);
 		zoomAt = { x: e.clientX, y: e.clientY };
 	}, { passive: false });
 	area.addEventListener("pointerdown", e => {
 		area.setPointerCapture(e.pointerId);
+		press = fingers.size || e.button ? null : { x: e.clientX, y: e.clientY, wasFlying: flying };
 		flying = false;
 		fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		slide.x = slide.y = 0; slide.rate = dragFollow; zoomLeft = 0;
