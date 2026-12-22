@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>recursor</title>
+<meta name="description" content="Random photos that split into a treemap and merge again, endlessly. Move over them to split them yourself.">
+<style>
+	html, body { margin: 0; height: 100%; background: #eceeea; overflow: hidden; }
+	main { position: fixed; inset: 0; }
+	canvas { display: block; touch-action: none; }
+	#hint { position: fixed; z-index: 1; left: 20px; right: 150px; bottom: 16px; margin: 0; font: 13px/1.5 system-ui, sans-serif; color: #3a403c; pointer-events: none; }
+	#hint a { color: inherit; pointer-events: auto; }
+	#hint span { transition: opacity 1.2s; }
+	#credit { position: fixed; z-index: 1; right: 20px; top: 16px; max-width: calc(100% - 40px); font: 13px/1.5 system-ui, sans-serif; color: #3a403c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+	#hint.gone span { opacity: 0; }
+	@media (pointer: coarse) { #hint .keys { display: none; } }
+	#copyright { position: fixed; z-index: 1; right: 20px; bottom: 16px; margin: 0; font: 11px/1.5 system-ui, sans-serif; color: #3a403c; pointer-events: none; }
+</style>
+</head>
+<body>
+<main></main>
+<a id="credit" target="_blank" rel="noopener"></a>
+<p id="hint"><a href="../album/index.html">Album</a> &nbsp; <span>Move over the photo to split it, click for a new one<span class="keys">, drag a piece to move it. C starts over, R resets, S saves</span>.</span></p>
+<p id="copyright">© Axel Groß 2026</p>
+<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>
+<script src="image.js"></script>
+<script src="sketch.js"></script>
+</body>
+</html>
