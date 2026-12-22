@@ -1,9 +1,11 @@
 // ---- play with these, then save ----
 const detail = 120;       // a block opens into a new plan at this size in pixels, lower = busier
 const quiet = 0.35;       // share of blocks that stay large and empty for longer
+const dark = 0.5;         // share of cities that are mostly white on black, 0 to 1
 const accent = 0.3;       // how often a plan gets a building in the marker colour, 0 to 1
 const walks = 0.45;       // share of plans crossed by a winding path, 0 to 1
 const flySpeed = 0.6;     // how fast "Fly in" and the demo go
+const autoFly = true;     // start flying as soon as the page opens
 const demoAfter = 20;     // seconds without any input before the demo starts, 0 = never
 const demoCity = 45;      // seconds the demo spends in each city
 const dragFollow = 9;     // how closely the city follows a drag, lower = softer
@@ -333,16 +335,18 @@ function newCity(seed) {
 	citySeed = seed ?? Math.floor(Math.random() * 1e6);
 	const r = randomFrom(citySeed);
 	marker = markers[Math.floor(r() * markers.length)];
+	const ground = r() < dark ? black : white;   // the main ground of this city
+	document.body.classList.toggle("dark", ground === black);
 	forced.clear(); aims.clear();
 	drift.x = drift.y = push.x = push.y = 0;
 
-	let b = makeBlock([[-0.6, -0.4167], [0.6, -0.4167], [0.6, 0.4167], [-0.6, 0.4167]], citySeed, white, false);
+	let b = makeBlock([[-0.6, -0.4167], [0.6, -0.4167], [0.6, 0.4167], [-0.6, 0.4167]], citySeed, ground, false);
 	const path = [b];
 	const worth = q => q.s * q.slim * q.boxy ** 3;
-	for (let i = 0; i < outward || (i < outward + 30 && (b.colour !== white || b.slim < 0.5 || b.boxy < 0.95)); i++) {
-		// step into one of the bigger, compact blocks, and end on white ground
+	for (let i = 0; i < outward || (i < outward + 30 && (b.colour !== ground || b.slim < 0.5 || b.boxy < 0.95)); i++) {
+		// step into one of the bigger, compact blocks, and end on the main ground
 		let kids = open(b).slice().sort((p, q) => worth(q) - worth(p));
-		if (i >= outward - 1 && kids.some(q => q.colour === white)) kids = kids.filter(q => q.colour === white);
+		if (i >= outward - 1 && kids.some(q => q.colour === ground)) kids = kids.filter(q => q.colour === ground);
 		b = kids[Math.floor(r() * Math.min(3, kids.length))];
 		path.push(b);
 	}
@@ -517,6 +521,7 @@ function setup() {
 	ctx = drawingContext;
 	newCity();
 	listen(document.querySelector("main"));   // not the canvas: p5 swaps that one out
+	if (autoFly && !calmViewer.matches) toggleFly();
 }
 
 function draw() {
@@ -549,7 +554,7 @@ const calmViewer = matchMedia("(prefers-reduced-motion: reduce)");
 function runDemo() {
 	const now = performance.now();
 	if (!demo) {
-		if (!demoAfter || flying || fingers.size || calmViewer.matches || now - lastInput < demoAfter * 1000) return;
+		if (!demoAfter || fingers.size || calmViewer.matches || now - lastInput < demoAfter * 1000) return;
 		demo = true;
 		nextCity = now + demoCity * 1000;
 		document.body.classList.add("demo");
