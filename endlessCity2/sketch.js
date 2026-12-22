@@ -4,7 +4,7 @@ const quiet = 0.35;       // share of blocks that stay large and empty for longe
 const dark = 0.5;         // share of cities that are mostly white on black, 0 to 1
 const accent = 0.3;       // how often a plan gets a building in the marker colour, 0 to 1
 const walks = 0.45;       // share of plans crossed by a winding path, 0 to 1
-const flySpeed = 0.6;     // how fast "Fly in" and the demo go
+const flySpeed = 0.6;     // how fast the flight and the demo go
 const autoFly = true;     // start flying as soon as the page opens
 const demoAfter = 20;     // seconds without any input before the demo starts, 0 = never
 const demoCity = 45;      // seconds the demo spends in each city
@@ -521,7 +521,7 @@ function setup() {
 	ctx = drawingContext;
 	newCity();
 	listen(document.querySelector("main"));   // not the canvas: p5 swaps that one out
-	if (autoFly && !calmViewer.matches) toggleFly();
+	flying = autoFly && !calmViewer.matches;
 }
 
 function draw() {
@@ -590,12 +590,14 @@ const fingers = new Map();
 function listen(area) {
 	area.addEventListener("wheel", e => {
 		e.preventDefault();
+		flying = false;   // scrolling or touching the city takes over from the flight
 		const lines = e.deltaMode === 1 ? 16 : 1;
 		zoomLeft = constrain(zoomLeft - e.deltaY * lines * (e.ctrlKey ? 0.012 : 0.0025), -2.5, 2.5);
 		zoomAt = { x: e.clientX, y: e.clientY };
 	}, { passive: false });
 	area.addEventListener("pointerdown", e => {
 		area.setPointerCapture(e.pointerId);
+		flying = false;
 		fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		slide.x = slide.y = 0; slide.rate = dragFollow; zoomLeft = 0;
 	});
@@ -623,15 +625,7 @@ function listen(area) {
 	area.addEventListener("pointerup", lift);
 	area.addEventListener("pointercancel", lift);
 	area.addEventListener("dblclick", e => { zoomLeft = 1.4; zoomAt = { x: e.clientX, y: e.clientY }; });
-	document.getElementById("fly").onclick = toggleFly;
 	document.getElementById("fresh").onclick = () => newCity();
-}
-
-function toggleFly() {
-	flying = !flying;
-	const button = document.getElementById("fly");
-	button.textContent = flying ? "Stop" : "Fly in";
-	button.setAttribute("aria-pressed", flying);
 }
 
 window.addEventListener("keydown", e => {
@@ -640,7 +634,7 @@ window.addEventListener("keydown", e => {
 	if (key === "s") { render(); saveCanvas("endlessCity2-" + citySeed, "png"); }
 	if (key === "h") document.getElementById("bar").classList.toggle("gone");
 	if (key === "n") newCity();
-	if (key === "f") toggleFly();
+	if (key === "f") flying = !flying;
 	if (key === "+" || key === "=" || key === "-") {
 		zoomLeft = key === "-" ? -0.7 : 0.7;
 		zoomAt = { x: width / 2, y: height / 2 };
