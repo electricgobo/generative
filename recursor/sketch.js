@@ -21,8 +21,8 @@ const endless = true;     // true = merge back and go on to the next photo, fals
 const rest = 3;           // seconds a photo stays fully split
 const mergeTime = 4;      // seconds until it is one piece again
 const fadeTime = 0.8;     // seconds one photo takes to fade into the next
-const apart = 0.12;       // how far two halves spring apart when they split
-const damping = 10;       // how quickly they settle; lower = bounces longer
+const apart = 0.05;       // how far two halves spring apart when they split
+const damping = 18;       // how quickly they settle; lower = bounces longer
 // both
 const contrast = 2.6;     // how strongly detail decides the depth: 0 = ignore the photo, 4 = extreme
 const variety = 0.12;     // how much chance mixes in: 0 = only the photo decides, 1 = mostly chance
