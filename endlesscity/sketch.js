@@ -641,7 +641,7 @@ function listen(area) {
 window.addEventListener("keydown", e => {
 	if (e.metaKey || e.ctrlKey || e.altKey) return;
 	const key = e.key.toLowerCase();
-	if (key === "s") { render(); saveCanvas("endlessCity2-" + citySeed, "png"); }
+	if (key === "s") { render(); saveCanvas("endlesscity-" + citySeed, "png"); }
 	if (key === "h") document.getElementById("bar").classList.toggle("gone");
 	if (key === "n") newCity();
 	if (key === "f") flying = !flying;
