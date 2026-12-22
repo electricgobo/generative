@@ -10,14 +10,16 @@
 	html, body { margin: 0; height: 100%; background: #eceeea; overflow: hidden; }
 	main { position: fixed; inset: 0; }
 	canvas { display: block; touch-action: none; }
-	#hint { position: fixed; z-index: 1; left: 20px; right: 150px; bottom: 16px; margin: 0; font: 13px/1.5 system-ui, sans-serif; color: #3a403c; transition: opacity 1.2s; pointer-events: none; }
-	#hint.gone { opacity: 0; }
+	#hint { position: fixed; z-index: 1; left: 20px; right: 150px; bottom: 16px; margin: 0; font: 13px/1.5 system-ui, sans-serif; color: #3a403c; pointer-events: none; }
+	#hint a { color: inherit; pointer-events: auto; }
+	#hint span { transition: opacity 1.2s; }
+	#hint.gone span { opacity: 0; }
 	#copyright { position: fixed; z-index: 1; right: 20px; bottom: 16px; margin: 0; font: 11px/1.5 system-ui, sans-serif; color: #3a403c; pointer-events: none; }
 </style>
 </head>
 <body>
 <main></main>
-<p id="hint">Move to bend the lines, click for a new drawing. S saves.</p>
+<p id="hint"><a href="../album/index.html">Album</a> &nbsp; <span>Move to bend the lines, click for a new drawing. S saves.</span></p>
 <p id="copyright">© Axel Groß 2026</p>
 <script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>
 <script src="sketch.js"></script>
