@@ -4,12 +4,14 @@ const finest = 0.03;      // size of the pieces right under the pointer, as a sh
 const spread = 0.7;       // how fast pieces get bigger away from the pointer; lower = larger fine area
 const reach = 0.14;       // how far from the pointer the photo opens at all, as a share of the photo
 const tempo = 0.06;       // seconds between one split and the next, deeper one
-const mouseApart = 0.3;   // how far pieces spring apart under the mouse
-const mouseDamping = 4;   // how quickly they settle; lower = bounces longer
-const follow = 0.5;       // how much pieces are dragged along by the mouse: 0 = not at all, 1 = as far as it moves
-const followArea = 0.06;  // how far around the pointer they are dragged along, as a share of the photo
-const followMax = 0.1;    // the furthest they get dragged, as a share of the photo
-const letGo = 0.35;       // how slowly they slip back, in seconds; higher = they trail longer
+const zoom = 3.5;         // how much pieces are magnified right under the pointer, 1 = not at all
+const lens = 0.07;        // how far around the pointer they are magnified, as a share of the photo
+const biggest = 0.35;     // no piece is magnified beyond this size, as a share of the photo
+const zoomTime = 0.07;    // seconds the magnification takes to catch up; lower = snappier
+const sway = 0.004;       // how far magnified pieces drift about, as a share of the photo, 0 = still
+const swayTime = 4;       // seconds one drift back and forth takes, roughly
+const tilt3d = 0.035;     // how much magnified pieces tilt as they drift, like loose cards, 0 = flat
+const shadow = 0.3;       // how dark the shadow under magnified pieces is, 0 = none
 const idle = 3;           // seconds without mouse movement until the slideshow carries on
 // the slideshow
 const blocks = 220;       // how many pieces the photo splits into by itself
@@ -29,10 +31,14 @@ const stiffness = 520;    // higher = faster bounce
 const gap = 2;            // space between pieces in pixels, 0 = touching
 const share = 0.72;       // how much of the window the photo fills
 const photoWidth = 1280;  // pixels to load; smaller appears faster, larger is sharper
-const search = "incategory:CC-Zero incategory:Quality_images";  // where photos come from; add a word like "forest" to narrow it
+// where photos come from: every photo is a random find for one of these words. Change them freely
+const words = ["parking lot", "flea market", "supermarket", "garage", "motel", "garbage", "vending machine", "fast food",
+	"construction site", "car wreck", "neon sign", "laundromat", "gas station", "shopping mall", "arcade", "junk"];
+const search = "incategory:CC-Zero filemime:image/jpeg -incategory:Quality_images";  // CC0 only, without the prize-worthy ones
 const paper = "#eceeea";
 // ------------------------------------
 
+let clock = 0;  // seconds, for the drift
 let photo = new Image();
 let whole = null;                      // the photo as one piece; every piece can open into two smaller ones
 let pieces = [];                       // the pieces you see right now, biggest first
@@ -66,7 +72,6 @@ function setup() {
 				held.restX += dx; held.restY += dy;
 				held.dx += dx; held.dy += dy;
 			}
-			pullAlong(dx, dy, f);
 		}
 		pointer = { x: e.clientX, y: e.clientY, on: true, still: 0 };
 		loop();
@@ -98,7 +103,7 @@ async function findPhoto() {
 			const found = await askCommons();
 			const info = Object.values(found.query.pages).map(p => ({ title: p.title, ...p.imageinfo[0] }))
 				.find(i => i.extmetadata.LicenseShortName?.value === "CC0" && i.mime === "image/jpeg"
-					&& i.width * i.height < 25e6 && i.height < i.width * 1.6);  // skips huge originals and very tall ones, they load slowly
+					&& i.width >= 1000 && i.width * i.height < 25e6 && i.height < i.width * 1.6);  // skips tiny, huge and very tall ones
 			const img = await loadPhoto(info.thumburl);
 			const artist = new DOMParser().parseFromString(info.extmetadata.Artist?.value || "", "text/html").body.textContent.trim();
 			return { img, title: info.title.replace(/^File:|\.\w+$/g, ""), artist, link: info.descriptionurl };
@@ -151,7 +156,7 @@ function askCommons() {
 		window[name] = end(done);
 		tag.onerror = end(fail);
 		tag.src = "https://commons.wikimedia.org/w/api.php?" + new URLSearchParams({
-			action: "query", format: "json", callback: name, generator: "search", gsrsearch: search,
+			action: "query", format: "json", callback: name, generator: "search", gsrsearch: search + " " + random(words),
 			gsrnamespace: 6, gsrsort: "random", gsrlimit: 10,
 			prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: photoWidth, _: Date.now()
 		});
@@ -190,7 +195,7 @@ function makePiece(x, y, w, h, luck = 0) {
 		size: Math.max(w * W, h * H) / Math.max(W, H),
 		weight: 0.8 + 1.5 * Math.sqrt(w * h),  // big pieces swing slower
 		order: Infinity, open: false, halves: null, since: 0,
-		dx: 0, dy: 0, vx: 0, vy: 0, restX: 0, restY: 0, pullX: 0, pullY: 0, brake: damping
+		dx: 0, dy: 0, vx: 0, vy: 0, restX: 0, restY: 0, scale: 1, phase: random(TWO_PI), pace: random(0.7, 1.3)
 	};
 }
 
@@ -280,7 +285,7 @@ function moved(p) {
 function openUp(p) {
 	p.open = true;
 	p.halves.forEach((half, n) => {
-		for (const k of ["dx", "dy", "vx", "vy", "restX", "restY", "pullX", "pullY"]) half[k] = p[k];  // starts with the same movement
+		for (const k of ["dx", "dy", "vx", "vy", "restX", "restY", "scale"]) half[k] = p[k];  // starts with the same movement
 		half.since = 0;
 		half.open = false;
 		kick(half, p.wide, n ? 1 : -1);
@@ -291,19 +296,17 @@ function closeUp(p) {
 	const [a, b] = p.halves;
 	p.open = false;
 	p.since = 0;
-	for (const k of ["dx", "dy", "vx", "vy", "pullX", "pullY"]) p[k] = (a[k] + b[k]) / 2;
+	for (const k of ["dx", "dy", "vx", "vy", "scale"]) p[k] = (a[k] + b[k]) / 2;
 	p.restX = p.restY = 0;
 	kick(p, p.wide, random([-0.5, 0.5]));  // a small jolt as they join
 }
 
 // pushes a piece along the direction it was split in
 function kick(p, wide, amount) {
-	const byMouse = stage === "mouse";
+	if (stage === "mouse") return;  // only the slideshow bounces
 	const long = Math.max(photo.naturalWidth, photo.naturalHeight);
 	const size = wide ? p.w * photo.naturalWidth / long : p.h * photo.naturalHeight / long;
-	const push = byMouse ? mouseApart * (Math.min(size, 0.15) + 0.02) : apart * (size + 0.02);
-	const speed = amount * push * Math.sqrt(stiffness / p.weight);
-	p.brake = byMouse ? mouseDamping : damping;
+	const speed = amount * apart * (size + 0.02) * Math.sqrt(stiffness / p.weight);
 	if (wide) p.vx += speed; else p.vy += speed;
 }
 
@@ -354,50 +357,57 @@ function place(p, f) {
 	return { x: p.x * f.w + f.space / 2, y: p.y * f.h + f.space / 2, w: Math.max(1, p.w * f.w - f.space), h: Math.max(1, p.h * f.h - f.space) };
 }
 
-// small pieces lie on top of big ones, the dragged one on top of all
+// where a piece is drawn right now, in window pixels: its place, its movement, and the magnification around the pointer
+function drawnAt(p, f) {
+	const b = place(p, f), x = f.x + b.x + p.dx * f.long, y = f.y + b.y + p.dy * f.long;
+	const drift = p === held ? 0 : sway * f.long * (p.scale - 1) / Math.max(zoom - 1, 0.01);
+	const turn = clock / swayTime * TWO_PI * p.pace + p.phase;  // every piece drifts at its own pace
+	return { x: pointer.x + (x - pointer.x) * p.scale + Math.sin(turn) * drift, y: pointer.y + (y - pointer.y) * p.scale + Math.cos(turn * 0.8) * drift, w: b.w * p.scale, h: b.h * p.scale, turn };
+}
+
+// how much a piece should be magnified: most under the pointer, fading out around it
+function magnified(p, f) {
+	if (stage !== "mouse" || !pointer.on) return 1;
+	const b = place(p, f), x = pointer.x - f.x - p.dx * f.long, y = pointer.y - f.y - p.dy * f.long;
+	const far = Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h)) / f.long;
+	const most = constrain(biggest / p.size, 1, zoom);
+	return 1 + (most - 1) * Math.exp(-((far / lens) ** 2));
+}
+
+// small pieces lie on top of big ones, magnified ones above those, the dragged one on top of all
 function stacked() {
-	return held ? [...pieces.filter(p => p !== held), held] : pieces;
+	const list = pieces.some(p => p.scale > 1) ? [...pieces].sort((a, b) => a.scale - b.scale) : pieces;
+	return held ? [...list.filter(p => p !== held), held] : list;
 }
 
 function pieceAt(px, py) {
 	if (!photo.naturalWidth) return null;
-	const f = frame();
+	const f = frame(), edge = f.space / 2;
 	return [...stacked()].reverse().find(p => {
-		const b = place(p, f), x = px - f.x - b.x - p.dx * f.long, y = py - f.y - b.y - p.dy * f.long;
-		return x >= -f.space / 2 && y >= -f.space / 2 && x <= b.w + f.space / 2 && y <= b.h + f.space / 2;
+		const b = drawnAt(p, f);
+		return px >= b.x - edge && py >= b.y - edge && px <= b.x + b.w + edge && py <= b.y + b.h + edge;
 	}) || pieces.find(p => farFrom(p, f) < 0.002) || null;  // in a gap: the piece that belongs there
 }
 
-// drags the pieces around the pointer along with it, the closest ones most
-function pullAlong(dx, dy, f) {
-	for (const p of pieces) {
-		if (p === held) continue;
-		const near = follow * Math.exp(-((farFrom(p, f) / followArea) ** 2));
-		if (near < 0.01) continue;
-		p.pullX += dx * near;
-		p.pullY += dy * near;
-		const length = Math.hypot(p.pullX, p.pullY);
-		if (length > followMax) { p.pullX *= followMax / length; p.pullY *= followMax / length; }
-		p.brake = mouseDamping;
-	}
-}
-
-// moves every piece on its spring; returns false once all of them are still
-function bounce(seconds) {
+// moves every piece on its spring and eases its magnification; returns false once all of them are still
+function bounce(seconds, f) {
 	let moving = false;
+	clock += seconds;
 	const steps = Math.max(1, Math.round(seconds / 0.004)), dt = 0.004;
-	const keep = Math.exp(-seconds / letGo);
+	const catchUp = 1 - Math.exp(-seconds / zoomTime);
 	for (const p of pieces) {
-		p.pullX = Math.abs(p.pullX) < 0.0002 ? 0 : p.pullX * keep;
-		p.pullY = Math.abs(p.pullY) < 0.0002 ? 0 : p.pullY * keep;
-		const goalX = p.restX + p.pullX, goalY = p.restY + p.pullY;
+		const goal = magnified(p, f);
+		p.scale += (goal - p.scale) * catchUp;
+		if (Math.abs(goal - p.scale) < 0.002) p.scale = goal;
+		else moving = true;
+		if (sway && p.scale > 1) moving = true;  // keeps drifting
 		for (let i = 0; i < steps; i++) {
-			p.vx += ((goalX - p.dx) * stiffness - p.vx * p.brake) / p.weight * dt;
-			p.vy += ((goalY - p.dy) * stiffness - p.vy * p.brake) / p.weight * dt;
+			p.vx += ((p.restX - p.dx) * stiffness - p.vx * damping) / p.weight * dt;
+			p.vy += ((p.restY - p.dy) * stiffness - p.vy * damping) / p.weight * dt;
 			p.dx += p.vx * dt;
 			p.dy += p.vy * dt;
 		}
-		if (Math.hypot(p.vx, p.vy) > 0.002 || Math.hypot(goalX - p.dx, goalY - p.dy) > 0.0005 || p.pullX || p.pullY) moving = true;
+		if (Math.hypot(p.vx, p.vy) > 0.002 || Math.hypot(p.restX - p.dx, p.restY - p.dy) > 0.0005) moving = true;
 		else { p.dx = p.restX; p.dy = p.restY; p.vx = p.vy = 0; }
 	}
 	return moving;
@@ -409,14 +419,27 @@ function draw() {
 	const f = frame(), seconds = Math.min(deltaTime, 50) / 1000;
 	const busy = live(seconds, f);
 	rearrange(seconds, f);
-	const moving = bounce(seconds);
+	const moving = bounce(seconds, f);
 	if (!busy && !moving && !oldView) noLoop();  // rests until something changes
 	noStroke();
 	fill(paper);
 	for (const p of stacked()) {
-		const b = place(p, f), x = f.x + b.x + p.dx * f.long, y = f.y + b.y + p.dy * f.long;
-		if (p.dx || p.dy) rect(x - f.space, y - f.space, b.w + f.space * 2, b.h + f.space * 2);  // keeps the gap visible on top of other pieces
-		drawingContext.drawImage(photo, b.x / f.s, b.y / f.s, b.w / f.s, b.h / f.s, x, y, b.w, b.h);
+		const b = place(p, f), at = drawnAt(p, f);
+		const lift = constrain((p.scale - 1) / Math.max(zoom - 1, 0.01), 0, 1), c = drawingContext;  // 0 = lies flat, 1 = closest to you
+		c.save();
+		if (lift > 0) {
+			const lean = p === held ? 0 : tilt3d * lift, midX = at.x + at.w / 2, midY = at.y + at.h / 2;
+			c.translate(midX, midY);
+			c.transform(1 - lean * (1 + Math.sin(at.turn)) / 2, lean * Math.sin(at.turn * 0.9), lean * Math.cos(at.turn * 0.7), 1 - lean * (1 + Math.cos(at.turn)) / 2, 0, 0);
+			c.translate(-midX, -midY);
+			c.shadowColor = `rgba(20, 28, 24, ${shadow * lift})`;
+			c.shadowBlur = 16 * lift * pixelDensity();
+			c.shadowOffsetY = 6 * lift * pixelDensity();
+		}
+		if (p.dx || p.dy || lift > 0) c.fillRect(at.x - f.space, at.y - f.space, at.w + f.space * 2, at.h + f.space * 2);  // keeps the gap visible on top of other pieces
+		c.shadowColor = "transparent";
+		c.drawImage(photo, b.x / f.s, b.y / f.s, b.w / f.s, b.h / f.s, at.x, at.y, at.w, at.h);
+		c.restore();
 	}
 	if (oldView) {
 		fadeAge += seconds;
