@@ -10,6 +10,8 @@ const demoAfter = 20;     // seconds without any input before the demo starts, 0
 const demoCity = 45;      // seconds the demo spends in each city
 const dragFollow = 9;     // how closely the city follows a drag, lower = softer
 const glideStop = 2.2;    // how soon it stops after letting go, lower = longer glide
+const wheelZoom = 1.35;   // zoom per scroll or touchpad pinch, higher = faster
+const wheelGlide = 5.5;   // how soon that zoom comes to rest, lower = longer glide
 const pinchZoom = 2;      // zoom per pinch on a touchscreen, 1 = sticks to the fingers
 const pinchFollow = 7;    // how closely the zoom follows a pinch, lower = softer
 const pinchGlide = 1.8;   // how soon a flicked pinch stops zooming, lower = further
@@ -606,9 +608,9 @@ function listen(area) {
 	area.addEventListener("wheel", e => {
 		e.preventDefault();
 		flying = false;   // scrolling or dragging takes over from the flight
-		zoomRate = 11;
-		const lines = e.deltaMode === 1 ? 16 : 1;
-		zoomLeft = constrain(zoomLeft - e.deltaY * lines * (e.ctrlKey ? 0.012 : 0.0025), -2.5, 2.5);
+		zoomRate = wheelGlide;
+		const lines = (e.deltaMode === 1 ? 16 : 1) * wheelZoom;
+		zoomLeft = constrain(zoomLeft - e.deltaY * lines * (e.ctrlKey ? 0.012 : 0.0025), -4, 4);
 		zoomAt = { x: e.clientX, y: e.clientY };
 	}, { passive: false });
 	area.addEventListener("pointerdown", e => {
