@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>endlessCity3D</title>
+<meta name="description" content="An endless modernist axonometry in black, white and one marker colour. Every roof and every square grows another city.">
+<style>
+	html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
+	main { position: fixed; inset: 0; touch-action: none; cursor: grab; transition: opacity 0.8s; }
+	main:active { cursor: grabbing; }
+	canvas { display: block; width: 100%; height: 100%; }
+	#bar { position: fixed; left: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; max-width: calc(100% - 130px); box-sizing: border-box; padding: 8px 16px; background: #fff; color: #0b0b0b; border: solid #0b0b0b; border-width: 1px 1px 0 0; font: 13px/1.5 system-ui, sans-serif; transition: opacity 0.6s; }
+	#bar a, #bar button { color: inherit; font: inherit; background: none; border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+	#bar :focus-visible { outline: 2px solid; outline-offset: 3px; }
+	#copyright { position: fixed; right: 0; bottom: 0; margin: 0; padding: 4px 10px; background: #fff; color: #0b0b0b; font: 11px/1.5 system-ui, sans-serif; pointer-events: none; }
+	.touch { display: none; }
+	/* phones and tablets: a small label, with a short hint that leaves after the first touch */
+	@media (pointer: coarse) {
+		.mouse { display: none; }
+		#bar { flex-wrap: nowrap; gap: 14px; padding: 4px 10px; border: 0; font-size: 11px; white-space: nowrap; }
+		#bar a, #bar button { position: relative; padding: 0; }
+		#bar a::before, #bar button::before { content: ""; position: absolute; inset: -16px -7px -6px; }
+		.touch { display: block; overflow: hidden; max-width: 170px; transition: max-width 0.6s, margin 0.6s, opacity 0.4s; }
+		.used .touch { max-width: 0; margin-left: -14px; opacity: 0; }
+	}
+	#bar.gone { visibility: hidden; }
+	body { transition: background-color 0.8s; }
+	.dark { background-color: #262626; }
+	.dark #bar, .dark #copyright { background: #262626; color: #fff; border-color: #fff; }
+	.fade main, .demo #bar { opacity: 0; }
+	.demo #bar { pointer-events: none; }
+	.demo main { cursor: none; }
+	/* browsers without WebGPU see a still picture */
+	.still main { background: url(preview.jpg) center / cover; cursor: default; }
+	.still canvas, .still #bar > :not(a) { display: none; }
+	#bar #sorry { display: none; }
+	.still #bar #sorry { display: block; }
+</style>
+</head>
+<body>
+<main><canvas></canvas></main>
+<div id="bar">
+	<a href="../album/index.html">Album</a>
+	<button id="fresh">New city</button>
+	<span class="mouse">Click to stop or fly, scroll to zoom, drag to move, right-drag or Shift-drag to turn. S saves, H hides this bar.</span>
+	<span class="touch">Tap, pinch, drag, twist</span>
+	<span id="sorry">This is a still picture. The moving city needs a browser with WebGPU.</span>
+</div>
+<p id="copyright">© Axel Groß 2026</p>
+<script src="plan.js?v=1"></script>
+<script src="shaders.js?v=1"></script>
+<script src="sketch.js?v=1"></script>
+</body>
+</html>
