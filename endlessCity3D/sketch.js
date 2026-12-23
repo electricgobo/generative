@@ -28,7 +28,7 @@ const sway = 17;          // perspective: how far the camera leans to and fro wh
 const swayTime = 14;      // perspective: seconds for one sway
 const lens = 62;          // perspective: viewing angle in degrees, higher = deeper
 const windows = true;     // rows of windows on the walls
-const flySpeed = 0.38;    // how fast the flight goes down
+const flySpeed = 0.6;     // how fast the flight goes down, the same as in the flat endlesscity
 const growSpan = 2.4;     // a new city is complete once it is this many times larger than when it started, lower = faster
 const growWave = 0.8;     // how far buildings follow each other from the middle outwards, 0 = all at once, below 1
 const growSpring = 1.6;   // how far buildings shoot past their height before they settle, 0 = not at all
